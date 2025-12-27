@@ -1,0 +1,310 @@
+-- ✅ Simplified Script by lzzzx haii ✌️😘🫶
+-- + Auto Kill All
+-- + Auto Shoot Murderer
+-- + Auto Fling Murderer (FULL SkidFling, respawn-based)
+
+local shared = odh_shared_plugins
+local combat_section = shared.AddSection("Autofarm+")
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local vU = game:GetService("VirtualUser")
+
+---------------------------------------------------------------------
+-- ⚙️ Settings
+---------------------------------------------------------------------
+local autoKillAllEnabled = false
+local autoShootMurdEnabled = false
+local autoFlingMurdEnabled = false
+local antiAfkEnabled = false
+
+local afkConnection
+local hasFlingedThisLife = false
+
+---------------------------------------------------------------------
+-- 🪙 Role & Murderer Detection (UNCHANGED)
+---------------------------------------------------------------------
+local function getRole()
+	local bp = player:FindFirstChild("Backpack")
+	local char = player.Character
+	if bp and (bp:FindFirstChild("Knife") or (char and char:FindFirstChild("Knife"))) then
+		return "Murderer"
+	elseif bp and (bp:FindFirstChild("Gun") or (char and char:FindFirstChild("Gun"))) then
+		return "Sheriff"
+	end
+	return "Innocent"
+end
+
+local function getMurd()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player then
+			local bp = plr:FindFirstChild("Backpack")
+			local char = plr.Character
+			if (bp and bp:FindFirstChild("Knife"))
+			or (char and char:FindFirstChild("Knife")) then
+				return plr
+			end
+		end
+	end
+end
+
+local function getGun()
+	local char = player.Character
+	if char and char:FindFirstChild("Gun") then
+		return char.Gun
+	end
+	local bp = player:FindFirstChild("Backpack")
+	if bp and bp:FindFirstChild("Gun") then
+		return bp.Gun
+	end
+end
+
+---------------------------------------------------------------------
+-- ⚔️ Kill All (Teleport Method x5 every 2 seconds)
+---------------------------------------------------------------------
+local function killAll()
+	local LocalPlayer = player
+	local backpack = LocalPlayer:FindFirstChild("Backpack")
+	local knife = backpack and backpack:FindFirstChild("Knife")
+
+	if not knife then
+		local char = LocalPlayer.Character
+		if char then
+			knife = char:FindFirstChild("Knife")
+		end
+	end
+
+	if not knife then
+		warn("[KillAll] Knife not found!")
+		return
+	end
+
+	if knife.Parent == LocalPlayer.Backpack then
+		knife.Parent = LocalPlayer.Character
+	end
+
+	local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		warn("[KillAll] Missing HumanoidRootPart.")
+		return
+	end
+
+	local offsetDistance = -2
+	local toNoClip = {}
+
+	for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+		end
+	end
+
+	for _, p in pairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then
+			local char = p.Character
+			if char and char.PrimaryPart then
+				pcall(function()
+					char:SetPrimaryPartCFrame(root.CFrame * CFrame.new(0, 0, offsetDistance))
+				end)
+				table.insert(toNoClip, char)
+				for _, part in pairs(char:GetDescendants()) do
+					if part:IsA("BasePart") then
+						part.CanCollide = false
+					end
+				end
+			end
+		end
+	end
+
+	for i = 1, 5 do
+		for _, char in pairs(toNoClip) do
+			if char and char.PrimaryPart then
+				pcall(function()
+					char:SetPrimaryPartCFrame(root.CFrame * CFrame.new(0, 0, offsetDistance))
+				end)
+			end
+		end
+		task.wait(0.1)
+		if i < 5 then task.wait(2) end
+	end
+
+	for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = true
+		end
+	end
+	for _, char in pairs(toNoClip) do
+		for _, part in pairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = true
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- 🎯 Sheriff Shoot (UNCHANGED)
+---------------------------------------------------------------------
+local function shootMurd()
+	local gun = getGun()
+	if not gun then return end
+	if gun.Parent == player.Backpack then
+		player.Character.Humanoid:EquipTool(gun)
+	end
+	task.wait(0.3)
+	local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+	vU:Button1Down(center, Camera.CFrame)
+	task.wait(0.1)
+	vU:Button1Up(center, Camera.CFrame)
+end
+
+---------------------------------------------------------------------
+-- 🌀 FULL ORIGINAL SkidFling (VERBATIM)
+---------------------------------------------------------------------
+local function SkidFling(TargetPlayer)
+	local Character = player.Character
+	local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+	local RootPart = Humanoid and Humanoid.RootPart
+	if not (Character and Humanoid and RootPart) then return end
+
+	local TCharacter = TargetPlayer.Character
+	if not TCharacter then return end
+
+	local THumanoid = TCharacter:FindFirstChildOfClass("Humanoid")
+	local TRootPart = THumanoid and THumanoid.RootPart
+	local THead = TCharacter:FindFirstChild("Head")
+	if not (THumanoid and (TRootPart or THead)) then return end
+
+	if RootPart.Velocity.Magnitude < 50 then
+		getgenv().OldPos = RootPart.CFrame
+	end
+
+	local function FPos(BasePart, Pos, Ang)
+		RootPart.CFrame = CFrame.new(BasePart.Position) * Pos * Ang
+		Character:SetPrimaryPartCFrame(RootPart.CFrame)
+		RootPart.Velocity = Vector3.new(9e7, 9e7, 9e7)
+		RootPart.RotVelocity = Vector3.new(9e8, 9e8, 9e8)
+	end
+
+	local function SFBasePart(BasePart)
+		local start = tick()
+		local angle = 0
+		repeat
+			if not (RootPart and THumanoid) then break end
+			angle += 100
+			FPos(BasePart, CFrame.new(0, 1.5, 0), CFrame.Angles(math.rad(angle), 0, 0))
+			task.wait()
+			FPos(BasePart, CFrame.new(0, -1.5, 0), CFrame.Angles(math.rad(angle), 0, 0))
+			task.wait()
+		until BasePart.Velocity.Magnitude > 500
+			or THumanoid.Health <= 0
+			or Humanoid.Health <= 0
+			or tick() - start > 2
+	end
+
+	local BV = Instance.new("BodyVelocity")
+	BV.Parent = RootPart
+	BV.Velocity = Vector3.new(9e8, 9e8, 9e8)
+	BV.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+
+	Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+
+	if TRootPart then
+		SFBasePart(TRootPart)
+	elseif THead then
+		SFBasePart(THead)
+	end
+
+	BV:Destroy()
+	Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+
+	if getgenv().OldPos then
+		RootPart.CFrame = getgenv().OldPos
+	end
+end
+
+---------------------------------------------------------------------
+-- 🌀 Auto Fling Murderer (respawn-based, x6)
+---------------------------------------------------------------------
+local function autoFlingMurderer()
+	if not autoFlingMurdEnabled then return end
+	if hasFlingedThisLife then return end
+
+	local murd = getMurd()
+	if not murd then return end
+
+	hasFlingedThisLife = true
+	task.spawn(function()
+		for i = 1, 6 do
+			if murd.Parent ~= Players then break end
+			pcall(function()
+				SkidFling(murd)
+			end)
+			task.wait(0.8)
+		end
+	end)
+end
+
+player.CharacterAdded:Connect(function()
+	hasFlingedThisLife = false
+	task.wait(2)
+	autoFlingMurderer()
+end)
+
+---------------------------------------------------------------------
+-- 🪙 CoinCollected Event (UNCHANGED)
+---------------------------------------------------------------------
+task.spawn(function()
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local CoinCollected = ReplicatedStorage
+		:WaitForChild("Remotes")
+		:WaitForChild("Gameplay")
+		:WaitForChild("CoinCollected")
+
+	CoinCollected.OnClientEvent:Connect(function(_, currentCoins, maxCoins)
+		if currentCoins < maxCoins then return end
+
+		local role = getRole()
+		if role == "Murderer" and autoKillAllEnabled then
+			pcall(killAll)
+		elseif role == "Sheriff" and autoShootMurdEnabled then
+			task.spawn(function()
+				for i = 1, 12 do
+					shootMurd()
+					task.wait(3)
+					local murd = getMurd()
+					if not murd or not murd.Character
+					or murd.Character:FindFirstChildOfClass("Humanoid").Health <= 0 then
+						break
+					end
+				end
+			end)
+		end
+	end)
+end)
+
+---------------------------------------------------------------------
+-- 🎚 UI
+---------------------------------------------------------------------
+combat_section:AddToggle("Auto Kill All", function(v)
+	autoKillAllEnabled = v
+end)
+
+combat_section:AddToggle("Auto Shoot Murd", function(v)
+	autoShootMurdEnabled = v
+end)
+
+combat_section:AddToggle("Auto Fling Murd", function(v)
+	autoFlingMurdEnabled = v
+end)
+
+combat_section:AddToggle("Anti AFK", function(v)
+	antiAfkEnabled = v
+	if afkConnection then afkConnection:Disconnect() end
+	if v then
+		afkConnection = player.Idled:Connect(function()
+			vU:CaptureController()
+			vU:ClickButton2(Vector2.new())
+		end)
+	end
+end)
